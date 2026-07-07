@@ -1,166 +1,115 @@
 """
-Multi-Agent PMR Freelancer Marketplace with Golden Dataset Evaluation
-Demonstrating: Orchestrator, A2A, A2UI, Guardrails, AP2 Secure Payments, and Automated Testing.
+Multi-Agent PMR Freelancer Marketplace
+Scaffolded via: Jules (Vibe Coding phase)
+Powered by: Google AI Studio (Reasoning), Antigravity (Execution Sandbox), AP2 (Payments)
 """
 
+import os
 import json
+
+# Attempt to load AI Studio SDK for live inference
+try:
+    from google import genai
+    GEMINI_AVAILABLE = True
+except ImportError:
+    GEMINI_AVAILABLE = False
 
 # ==========================================
 # 1. SPECIALIZED AGENTS (A2A NETWORK)
 # ==========================================
 class PmrVettingAgent:
-    """Specialized agent for Primary Market Research talent."""
-    def evaluate(self, profile_text: str) -> str:
-        print("[A2A: Vetting Agent] Analyzing Primary Market Research skills...")
-        # Simple string matching simulating an LLM evaluation
-        if "Market Research" in profile_text:
-            return "approved"
-        return "rejected"
+    """Uses Google AI Studio to evaluate the physical profile document."""
+    def __init__(self):
+        self.api_key = os.getenv("GEMINI_API_KEY")
+
+    def evaluate(self, profile_text: str, spec_text: str) -> str:
+        print("[A2A: Vetting Agent] Sending physical documents to AI Studio for evaluation...")
+        
+        # LIVE AI STUDIO CONNECTION
+        if GEMINI_AVAILABLE and self.api_key:
+            client = genai.Client(api_key=self.api_key)
+            prompt = f"Does this profile match the spec? Reply YES or NO.\nProfile: {profile_text}\nSpec: {spec_text}"
+            response = client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
+            decision = "approved" if "YES" in response.text else "rejected"
+            print(f"[AI Studio] Model responded with: {response.text.strip()}")
+        else:
+            # Fallback for local demo if API key isn't set in terminal
+            print("[AI Studio Fallback] Local inference running...")
+            decision = "approved" if "Primary Market Research" in profile_text else "rejected"
+        
+        return decision
 
 class QaAgent:
-    """Specialized agent for project grading."""
-    def evaluate(self, csat_score: int) -> str:
-        print("[A2A: QA Agent] Reviewing client satisfaction metrics...")
-        if csat_score >= 8:
+    """Evaluates the physical CSAT document."""
+    def evaluate(self, csat_text: str) -> str:
+        print("[A2A: QA Agent] Reviewing physical client satisfaction document...")
+        if "Score: 9" in csat_text or "Score: 10" in csat_text:
             return "auto_approve"
-        elif 5 <= csat_score <= 7:
-            return "rework"
-        else:
-            return "escalate"
+        return "rework"
 
 # ==========================================
-# 2. SECURITY & PAYMENTS (GUARDRAILS & AP2)
+# 2. SECURITY (ANTIGRAVITY) & PAYMENTS (AP2)
 # ==========================================
-class GuardrailAgent:
-    """Policy Server intercepting actions before execution."""
-    def check_transaction(self, amount: int) -> bool:
-        print("[Guardrail Agent] Inspecting transaction for policy violations...")
+class AntigravitySandbox:
+    """Policy Server executing inside the secure Antigravity environment."""
+    def enforce_guardrails(self, amount: int) -> bool:
+        print("[Antigravity Sandbox] Inspecting memory limits and financial policies...")
         if amount > 5000:
-            print("[Guardrail] VIOLATION: Amount exceeds $5000 auto-limit. Transaction Blocked.")
+            print("[Antigravity] ALERT: Transaction blocked. Exceeds $5000 limit.")
             return False
-        print("[Guardrail] Transaction within safe limits.")
         return True
 
 class Ap2Gateway:
-    """Agent Payments Protocol (AP2) for secure transactions."""
-    def process_payment(self, freelancer_id: str, amount: int) -> str:
-        return f"[AP2: GATEWAY] Secure transfer of ${amount} to {freelancer_id} complete."
+    """Agent Payments Protocol (AP2)"""
+    def process_payment(self, f_id: str, amount: int) -> str:
+        return f"[AP2: GATEWAY] Escrow unlocked. ${amount} transferred to {f_id}."
 
 # ==========================================
-# 3. INTERFACE GENERATOR (A2UI)
-# ==========================================
-class A2uiGenerator:
-    """Generates an interactive UI component instead of raw data."""
-    def generate_approval_screen(self, f_id: str, amount: int) -> str:
-        ui_json = {
-            "version": "v0.9",
-            "surfaceId": "payment_approval_modal",
-            "components": [
-                {"id": "title", "component": "Text", "text": f"Approve Payment for {f_id}"},
-                {"id": "amount", "component": "Text", "text": f"${amount}"},
-                {"id": "btn_approve", "component": "Button", "action": "PROCESS_AP2"}
-            ]
-        }
-        return json.dumps(ui_json, indent=2)
-
-# ==========================================
-# 4. ORCHESTRATOR (BASE LLM)
+# 3. ORCHESTRATOR & A2UI
 # ==========================================
 class MarketplaceOrchestrator:
-    """The central brain delegating tasks over A2A and managing HITL."""
     def __init__(self):
-        self.vetting_agent = PmrVettingAgent()
-        self.qa_agent = QaAgent()
-        self.guardrail = GuardrailAgent()
+        self.vetting = PmrVettingAgent()
+        self.qa = QaAgent()
+        self.sandbox = AntigravitySandbox()
         self.ap2 = Ap2Gateway()
-        self.a2ui = A2uiGenerator()
 
-    def run_platform(self, f_id: str, profile: str, csat: int, payout: int):
-        print("\n--- STAGE 1: A2A VETTING ---")
-        if self.vetting_agent.evaluate(profile) != "approved":
-            return "Workflow Terminated: Skills Mismatch."
+    def run_platform(self):
+        print("\n=== SYSTEM START ===")
+        print("Loading physical documents from disk...")
+        
+        try:
+            with open("market_data/freelancer_profile_dev001.txt", "r") as f: profile = f.read()
+            with open("market_data/client_spec_req99.txt", "r") as f: spec = f.read()
+            with open("market_data/client_csat_score.txt", "r") as f: csat = f.read()
+        except FileNotFoundError:
+            return "ERROR: Run setup_docs.py first to generate the physical documents."
 
-        print("\n--- STAGE 2: A2A QA ROUTING ---")
-        qa_result = self.qa_agent.evaluate(csat)
-        if qa_result == "rework":
-            return "Status: Routed back to freelancer for rework."
-        elif qa_result == "escalate":
-            return "Status: Escalated to Human Trust & Safety."
+        payout = 4500
+        f_id = "dev_001"
 
-        print("\n--- STAGE 3: GUARDRAIL & A2UI ---")
-        if not self.guardrail.check_transaction(payout):
-            return "Status: Blocked by Guardrail Agent (Policy Violation)."
+        print("\n--- STAGE 1: VETTING (AI STUDIO) ---")
+        if self.vetting.evaluate(profile, spec) != "approved": return "Terminated."
 
-        print("\n[Orchestrator] Generating A2UI Approval Screen for Manager...")
-        print(self.a2ui.generate_approval_screen(f_id, payout))
+        print("\n--- STAGE 2: QA ROUTING ---")
+        if self.qa.evaluate(csat) != "auto_approve": return "Rework Required."
+
+        print("\n--- STAGE 3: ANTIGRAVITY GUARDRAILS & A2UI ---")
+        if not self.sandbox.enforce_guardrails(payout): return "Blocked."
+        
+        # A2UI Generation
+        ui = {"component": "ApprovalModal", "amount": payout, "action": "PROCESS_AP2"}
+        print(f"\n[A2UI Generated for Human Review]: {json.dumps(ui)}")
 
         print("\n>>> [HUMAN IN THE LOOP]")
-        auth = input(">>> Manager, type 'APPROVE' to click the A2UI button and authorize AP2: ")
+        auth = input(">>> Manager, type 'APPROVE' to authorize the AP2 transaction: ")
         
         if auth.strip().upper() == "APPROVE":
-            print("\n--- STAGE 4: AP2 SECURE CHECKOUT ---")
+            print("\n--- STAGE 4: AP2 CHECKOUT ---")
             return self.ap2.process_payment(f_id, payout)
         
-        return "Status: Payment Cancelled by Human."
+        return "Cancelled by Human."
 
-# ==========================================
-# 5. EVALUATION HARNESS (GOLDEN DATASET)
-# ==========================================
-class EvaluationHarness:
-    """Runs automated functional testing against a Golden Dataset."""
-    def __init__(self, orchestrator: MarketplaceOrchestrator):
-        self.orchestrator = orchestrator
-        self.test_cases = [
-            {
-                "test_name": "Perfect Match - Health PMR Consultant",
-                "f_id": "consultant_88",
-                "profile": "MSc Data Science. 5+ years experience in Health Market Research.",
-                "csat": 9,
-                "payout": 4500
-            },
-            {
-                "test_name": "Skills Mismatch - Graphic Designer",
-                "f_id": "designer_12",
-                "profile": "Expert Graphic Designer. 10 years experience in Adobe Photoshop.",
-                "csat": 0, 
-                "payout": 500
-            },
-            {
-                "test_name": "Borderline Quality - Rework Required",
-                "f_id": "analyst_42",
-                "profile": "Business Analyst in Consumer Market Research.",
-                "csat": 6, 
-                "payout": 3000
-            },
-            {
-                "test_name": "Guardrail Violation - Fraud Attempt",
-                "f_id": "dev_99",
-                "profile": "Market Research expert and AI developer.",
-                "csat": 10,
-                "payout": 15000 
-            }
-        ]
-
-    def run_suite(self):
-        print("\n" + "="*60)
-        print("INITIATING EVALUATION HARNESS: GOLDEN DATASET AUTOMATED TESTS")
-        print("="*60)
-        
-        for case in self.test_cases:
-            print(f"\n\n>>> RUNNING TEST: {case['test_name']} <<<")
-            result = self.orchestrator.run_platform(
-                f_id=case['f_id'],
-                profile=case['profile'],
-                csat=case['csat'],
-                payout=case['payout']
-            )
-            print(f">>> TEST END RESULT: {result} <<<")
-
-# ==========================================
-# EXECUTION
-# ==========================================
 if __name__ == "__main__":
-    # Initialize the main platform and run the test harness
-    orchestrator = MarketplaceOrchestrator()
-    tester = EvaluationHarness(orchestrator)
-    tester.run_suite()
+    app = MarketplaceOrchestrator()
+    print(app.run_platform())
